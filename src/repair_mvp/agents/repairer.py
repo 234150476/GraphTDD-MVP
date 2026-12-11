@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -36,7 +37,7 @@ def generate_repair(
     """Ask a JSON-speaking model for one replacement and apply it."""
 
     prompt = _repair_prompt(repo, task, candidates, feedback)
-    data = response_json(client.complete(prompt))
+    data = _request_patch(prompt, client)
     file_name = str(data.get("file", ""))
     old = str(data.get("old", ""))
     new = str(data.get("new", ""))
@@ -61,19 +62,40 @@ def generate_single_agent_repair(
         relative = path.relative_to(repo).as_posix()
         files.append(f"FILE {relative}\n{path.read_text(encoding='utf-8')}")
     prompt = (
-        "Return only a JSON object with file, old, and new fields. Diagnose and fix the issue.\n"
+        "Return only one valid JSON object with string fields file, old, and new. "
+        "Do not include markdown, explanation, or reasoning tags. Diagnose and fix the issue.\n"
         f"Issue: {task.get('description', '')}\n"
         f"Test feedback: {feedback[:8000]}\n"
         f"Graph candidates: {candidates[:5]}\n"
         + "\n".join(files)[:24000]
     )
-    data = response_json(client.complete(prompt))
+    data = _request_patch(prompt, client)
     file_name = str(data.get("file", ""))
     old = str(data.get("old", ""))
     new = str(data.get("new", ""))
     if not file_name or not old or not new:
         raise ValueError("model repair must return file, old and new")
     return _apply_replacement(repo, file_name, old, new, "single_agent")
+
+
+def _request_patch(prompt: str, client: LLMClient) -> dict[str, Any]:
+    """Retry once when a provider adds prose or malformed JSON to its answer."""
+
+    request_prompt = prompt
+    for attempt in range(2):
+        try:
+            data = response_json(client.complete(request_prompt))
+            if all(isinstance(data.get(key), str) and data[key] for key in ("file", "old", "new")):
+                return data
+            raise ValueError("model repair must return non-empty string fields file, old and new")
+        except (ValueError, json.JSONDecodeError) as exc:
+            if attempt == 1:
+                raise
+            request_prompt += (
+                "\nThe previous response was invalid: "
+                f"{exc}. Return only a valid JSON object with file, old, and new string fields."
+            )
+    raise ValueError("model repair response was invalid")
 
 
 def _repair_prompt(
@@ -89,7 +111,8 @@ def _repair_prompt(
             text = path.read_text(encoding="utf-8")
             snippets.append(f"FILE {candidate.get('file')}\n{text[:8000]}")
     return (
-        "Return only a JSON object with file, old, and new fields. "
+        "Return only one valid JSON object with string fields file, old, and new. "
+        "Do not include markdown, explanation, or reasoning tags. "
         "Replace one exact source string to fix the issue.\n"
         f"Issue: {task.get('description', '')}\n"
         f"Test feedback: {feedback[:8000]}\n"

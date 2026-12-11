@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -61,18 +63,29 @@ class OpenAICompatibleClient:
             "temperature": 0,
         }
         body = json.dumps(payload).encode("utf-8")
-        req = request.Request(
-            f"{self.base_url}/chat/completions",
-            data=body,
-            headers={
-                "Authorization": f"Bearer {self.api_key}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        with request.urlopen(req, timeout=self.timeout_seconds) as response:
-            data = json.loads(response.read().decode("utf-8"))
-        return _extract_text(data)
+        last_error: ValueError | None = None
+        for attempt in range(3):
+            req = request.Request(
+                f"{self.base_url}/chat/completions",
+                data=body,
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            try:
+                with request.urlopen(req, timeout=self.timeout_seconds) as response:
+                    data = json.loads(response.read().decode("utf-8"))
+                text = _extract_text(data)
+                if text.strip():
+                    return text
+                last_error = ValueError("model response has empty text content")
+            except (json.JSONDecodeError, ValueError, OSError) as exc:
+                last_error = exc
+            if attempt < 2:
+                time.sleep(0.5 * (attempt + 1))
+        raise last_error or ValueError("model request returned no text")
 
 
 def _load_project_env() -> None:
@@ -114,12 +127,37 @@ def _extract_text(data: dict[str, Any]) -> str:
 def response_json(text: str) -> dict[str, Any]:
     """Parse a JSON object, accepting a fenced JSON response from a model."""
 
-    value = text.strip()
+    value = _strip_reasoning(text).strip()
     if value.startswith("```"):
         lines = value.splitlines()
         if len(lines) >= 3:
             value = "\n".join(lines[1:-1]).strip()
-    data = json.loads(value)
+    try:
+        data = json.loads(value)
+    except json.JSONDecodeError:
+        data = _find_json_object(value)
     if not isinstance(data, dict):
         raise ValueError("model response must be a JSON object")
     return data
+
+
+def _strip_reasoning(text: str) -> str:
+    patterns = r"(?:think|thinking|reasoning)"
+    return re.sub(
+        rf"</?{patterns}>.*?(?:</(?:{patterns})>|$)",
+        "",
+        text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+
+def _find_json_object(text: str) -> Any:
+    decoder = json.JSONDecoder()
+    start = text.find("{")
+    while start >= 0:
+        try:
+            value, _ = decoder.raw_decode(text[start:])
+            return value
+        except json.JSONDecodeError:
+            start = text.find("{", start + 1)
+    raise ValueError("model response contains no JSON object")

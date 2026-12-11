@@ -5,6 +5,7 @@ import pytest
 
 from repair_mvp.pipeline import load_task, run_task
 from repair_mvp.agents.locator import locate_candidates
+from repair_mvp.llm_client import response_json
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -42,3 +43,9 @@ def test_graph_disabled_locator_uses_issue_terms() -> None:
 
     assert candidates[0]["name"] == "average"
     assert candidates[0]["evidence"] == ["issue_terms:average"]
+
+
+def test_response_json_strips_reasoning_and_preamble() -> None:
+    text = "<think>internal step</think>Here is the patch:\n```json\n{\"file\": \"a.py\", \"old\": \"x\", \"new\": \"y\"}\n```"
+
+    assert response_json(text) == {"file": "a.py", "old": "x", "new": "y"}
