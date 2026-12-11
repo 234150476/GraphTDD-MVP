@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "graph-tdd-mvp"
 version = "0.1.0"
-description = "Minimal repository-level repair prototype with a structural code graph"
+description = "Python repository repair using structural code graphs and test feedback"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
