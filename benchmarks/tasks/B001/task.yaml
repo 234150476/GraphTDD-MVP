@@ -1,0 +1,17 @@
+{
+  "id": "B001",
+  "title": "平均值分母边界错误",
+  "description": "average 使用了 len(values) - 1，导致多元素结果错误且单元素输入触发除零。",
+  "repo_dir": "repo",
+  "bug_file": "calculator.py",
+  "bug_symbol": "average",
+  "test_file": "tests/test_calculator.py",
+  "target_test": "tests/test_calculator.py",
+  "run_command": ["python", "-m", "pytest", "-q"],
+  "expected_replacement": {
+    "file": "calculator.py",
+    "old": "return sum(values) / (len(values) - 1)",
+    "new": "return sum(values) / len(values)"
+  },
+  "expected_patch": "--- a/calculator.py\n+++ b/calculator.py\n@@\n-    return sum(values) / (len(values) - 1)\n+    return sum(values) / len(values)\n"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "B002",
+  "title": "混合空白归一化错误",
+  "description": "normalize_whitespace 只按普通空格切分，无法折叠制表符、换行和首尾混合空白。",
+  "repo_dir": "repo",
+  "bug_file": "textutils.py",
+  "bug_symbol": "normalize_whitespace",
+  "test_file": "tests/test_textutils.py",
+  "target_test": "tests/test_textutils.py",
+  "run_command": ["python", "-m", "pytest", "-q"],
+  "expected_replacement": {
+    "file": "textutils.py",
+    "old": "return \" \".join(text.split(\" \"))",
+    "new": "return \" \".join(text.split())"
+  },
+  "expected_patch": "--- a/textutils.py\n+++ b/textutils.py\n@@\n-    return \" \".join(text.split(\" \"))\n+    return \" \".join(text.split())\n"
+}

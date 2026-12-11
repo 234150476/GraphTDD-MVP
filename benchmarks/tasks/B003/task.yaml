@@ -1,0 +1,17 @@
+{
+  "id": "B003",
+  "title": "库存总值聚合运算错误",
+  "description": "total_value 将单价和数量相加，正确逻辑应为每行单价乘数量后求和。",
+  "repo_dir": "repo",
+  "bug_file": "inventory.py",
+  "bug_symbol": "total_value",
+  "test_file": "tests/test_inventory.py",
+  "target_test": "tests/test_inventory.py",
+  "run_command": ["python", "-m", "pytest", "-q"],
+  "expected_replacement": {
+    "file": "inventory.py",
+    "old": "return sum(item[\"price\"] + item[\"quantity\"] for item in items)",
+    "new": "return sum(item[\"price\"] * item[\"quantity\"] for item in items)"
+  },
+  "expected_patch": "--- a/inventory.py\n+++ b/inventory.py\n@@\n-    return sum(item[\"price\"] + item[\"quantity\"] for item in items)\n+    return sum(item[\"price\"] * item[\"quantity\"] for item in items)\n"
+}

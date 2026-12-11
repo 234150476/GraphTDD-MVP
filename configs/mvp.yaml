@@ -1,0 +1,19 @@
+{
+  "name": "graph-tdd-mvp",
+  "tasks": [
+    "benchmarks/tasks/B001/task.yaml",
+    "benchmarks/tasks/B002/task.yaml",
+    "benchmarks/tasks/B003/task.yaml"
+  ],
+  "modes": ["demo", "llm"],
+  "ablations": [
+    {"name": "single_no_graph", "graph": false, "multi_agent": false},
+    {"name": "single_graph", "graph": true, "multi_agent": false},
+    {"name": "multi_no_graph", "graph": false, "multi_agent": true},
+    {"name": "multi_graph", "graph": true, "multi_agent": true}
+  ],
+  "max_repair_rounds": 2,
+  "target_test_first": true,
+  "full_test_after_patch": true,
+  "output_dir": "results"
+}
